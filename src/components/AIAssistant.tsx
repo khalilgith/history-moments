@@ -2,8 +2,6 @@
 
 import { useState, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import BackgroundImage from './BackgroundImage';
-import { sectionBackgrounds } from '@/lib/images';
 
 interface Message {
   role: 'user' | 'assistant';
@@ -24,7 +22,6 @@ const responses: Record<string, string> = {
 
 function getResponse(input: string): string {
   const lower = input.toLowerCase();
-
   if (lower.includes('roman empire') || lower.includes('ancient rome')) {
     return responses['roman empire'];
   }
@@ -40,8 +37,75 @@ function getResponse(input: string): string {
   if (lower.includes('hello') || lower.includes('hi ') || lower.includes('hey')) {
     return `Greetings, history explorer! I'm your AI historian. You can ask me about:\n\n- **Events:** "What was the French Revolution?"\n- **Comparisons:** "Compare Rome and Greece"\n- **Dates:** "What happened in 1492?"\n- **People:** "Tell me about Julius Caesar"\n- **Eras:** "Explain the Renaissance"\n\nWhat would you like to learn about?`;
   }
-
   return `That's a fascinating question! While I don't have a detailed answer prepared for "${input.slice(0, 60)}...", I can tell you that this topic is part of the rich tapestry of human history. Here are some suggestions:\n\n1. **Search our database** of 90+ curated historical events\n2. **Explore the timeline** to find related moments\n3. **Try the quiz** to test your knowledge\n4. **Browse by era** — Prehistoric, Ancient, Medieval, Early Modern, Modern, or Contemporary\n\nFeel free to ask about specific events, figures, or civilizations!`;
+}
+
+function toRoman(n: number): string {
+  const vals = [1000, 900, 500, 400, 100, 90, 50, 40, 10, 9, 5, 4, 1];
+  const syms = ['M', 'CM', 'D', 'CD', 'C', 'XC', 'L', 'XL', 'X', 'IX', 'V', 'IV', 'I'];
+  let result = '';
+  for (let i = 0; i < vals.length; i++) {
+    while (n >= vals[i]) { result += syms[i]; n -= vals[i]; }
+  }
+  return result;
+}
+
+function renderContent(content: string) {
+  return content.split('\n').map((line, li) => {
+    if (line.startsWith('## ') || line.startsWith('### ')) {
+      const text = line.replace(/^#{2,3}\s/, '');
+      return (
+        <h3 key={li} className="font-serif text-accent-gold text-sm font-semibold uppercase tracking-[0.18em] mt-4 mb-2 first:mt-0">
+          {text}
+        </h3>
+      );
+    }
+    if (line.startsWith('| ')) {
+      return (
+        <p key={li} className="text-[11px] font-mono text-text-muted/60 mb-0.5 leading-relaxed whitespace-pre">
+          {line}
+        </p>
+      );
+    }
+    if (line.startsWith('- **')) {
+      const match = line.match(/^- \*\*(.*?)\*\*:?\s*(.*)/);
+      if (match) {
+        return (
+          <p key={li} className="text-sm text-text-secondary mb-1.5 flex gap-2.5 leading-relaxed">
+            <span className="text-accent-gold/40 shrink-0 mt-0.5">—</span>
+            <span>
+              <span className="text-text-primary font-medium">{match[1]}:</span>
+              {' '}{match[2]}
+            </span>
+          </p>
+        );
+      }
+    }
+    if (line.startsWith('- ')) {
+      return (
+        <p key={li} className="text-sm text-text-secondary mb-1.5 flex gap-2.5 leading-relaxed">
+          <span className="text-accent-gold/40 shrink-0 mt-0.5">—</span>
+          <span>{line.slice(2)}</span>
+        </p>
+      );
+    }
+    if (line.startsWith('**') && line.endsWith('**')) {
+      return (
+        <p key={li} className="text-sm font-semibold text-text-primary mt-2 mb-0.5">
+          {line.replace(/\*\*/g, '')}
+        </p>
+      );
+    }
+    if (/^\d\./.test(line)) {
+      return (
+        <p key={li} className="text-sm text-text-secondary mb-1.5 ml-3 leading-relaxed">{line}</p>
+      );
+    }
+    if (line.trim() === '') return <div key={li} className="h-2" />;
+    return (
+      <p key={li} className="text-sm text-text-secondary leading-relaxed mb-1">{line}</p>
+    );
+  });
 }
 
 export default function AIAssistant() {
@@ -62,161 +126,216 @@ export default function AIAssistant() {
   const handleSend = (text: string) => {
     if (!text.trim() || isTyping) return;
     setHasInteracted(true);
-    const userMsg: Message = { role: 'user', content: text };
-    setMessages((prev) => [...prev, userMsg]);
+    setMessages((prev) => [...prev, { role: 'user', content: text }]);
     setInput('');
     setIsTyping(true);
-
     setTimeout(() => {
-      const response = getResponse(text);
-      setMessages((prev) => [...prev, { role: 'assistant', content: response }]);
+      setMessages((prev) => [...prev, { role: 'assistant', content: getResponse(text) }]);
       setIsTyping(false);
     }, 800 + Math.random() * 1200);
   };
 
   return (
     <section id="ai-historian" className="section-padding relative overflow-hidden">
-      <BackgroundImage src={sectionBackgrounds.ai.url} />
-      <div className="absolute inset-0 bg-gradient-to-b from-bg-primary via-bg-primary/95 to-bg-primary pointer-events-none" />
-      <div className="absolute inset-0 bg-[radial-gradient(ellipse_60%_50%_at_30%_50%,rgba(212,168,67,0.04)_0%,transparent_60%)]" />
+      <div className="absolute inset-0 bg-[radial-gradient(ellipse_70%_50%_at_50%_40%,rgba(212,168,67,0.03)_0%,transparent_70%)] pointer-events-none" />
 
-      <div className="max-w-5xl mx-auto relative z-10">
+      <div className="max-w-4xl mx-auto relative z-10">
+
+        {/* ── Header ── */}
         <motion.div
-          initial={{ opacity: 0, y: 20 }}
+          initial={{ opacity: 0, y: 24 }}
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true }}
-          className="text-center mb-10"
+          className="mb-10"
         >
-          <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full border border-accent-gold/20 bg-accent-gold/5 backdrop-blur-sm text-accent-gold-light text-xs font-medium uppercase tracking-[0.2em] mb-4">
-            <span className="w-1.5 h-1.5 rounded-full bg-accent-gold animate-breathe" />
-            AI-Powered — Ask a Historian
+          <div className="flex items-center gap-4 mb-8">
+            <div className="h-px flex-1 bg-gradient-to-r from-transparent via-accent-gold/20 to-accent-gold/40" />
+            <span className="font-mono text-[9px] text-accent-gold/35 uppercase tracking-[0.45em]">
+              ARCHIVE · CONSULTATION
+            </span>
+            <div className="h-px flex-1 bg-gradient-to-l from-transparent via-accent-gold/20 to-accent-gold/40" />
           </div>
-          <h2 className="font-serif text-3xl md:text-5xl font-bold text-text-primary mb-4">
-            Ask a <span className="gold-gradient-text">Historian</span>
-          </h2>
-          <p className="text-text-secondary text-lg max-w-2xl mx-auto">
-            Your personal AI guide to world history. Ask anything about events, figures, civilizations, or eras. Choose your difficulty level.
-          </p>
+
+          <div className="flex items-end gap-8">
+            <div className="flex-1">
+              <h2 className="font-serif text-4xl md:text-[3.5rem] font-bold text-text-primary leading-[1.05] mb-3">
+                Ask the<br />
+                <span className="gold-gradient-text">Historian</span>
+              </h2>
+              <p className="text-text-muted text-sm max-w-xs leading-relaxed">
+                Consult the archive on any event, figure, or civilization across human history.
+              </p>
+            </div>
+
+            {/* Decorative medallion */}
+            <div className="hidden md:flex shrink-0 flex-col items-center gap-1.5 mb-1">
+              <div className="relative w-20 h-20 flex items-center justify-center">
+                <svg className="absolute inset-0 w-full h-full" viewBox="0 0 80 80">
+                  <circle cx="40" cy="40" r="37" fill="none" stroke="rgba(212,168,67,0.15)" strokeWidth="1" />
+                  <circle cx="40" cy="40" r="30" fill="none" stroke="rgba(212,168,67,0.08)" strokeWidth="1" strokeDasharray="3 4" />
+                </svg>
+                <span className="font-serif text-3xl font-bold text-accent-gold/25 relative z-10">H</span>
+              </div>
+              <span className="font-mono text-[8px] text-accent-gold/25 uppercase tracking-[0.3em]">HISTORICA</span>
+            </div>
+          </div>
         </motion.div>
 
+        {/* ── Codex Container ── */}
         <motion.div
-          initial={{ opacity: 0, y: 30 }}
+          initial={{ opacity: 0, y: 32 }}
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true }}
-          className="bg-gradient-to-br from-bg-card/90 to-bg-elevated/90 backdrop-blur-sm border border-border/50 rounded-2xl overflow-hidden gold-glow"
+          transition={{ delay: 0.1 }}
         >
-          <div className="p-4 border-b border-border/50 flex items-center gap-3">
-            <div className="w-9 h-9 rounded-full gold-gradient-bg flex items-center justify-center text-bg-deepest text-xs font-bold">
-              AI
+          {/* Top bar */}
+          <div className="flex items-center justify-between px-5 py-2.5 border border-accent-gold/12 border-b-0 bg-bg-deepest/80">
+            <div className="flex items-center gap-2">
+              <div className="w-1.5 h-1.5 rounded-full bg-accent-gold/50 animate-pulse" />
+              <span className="font-mono text-[9px] text-accent-gold/35 uppercase tracking-[0.35em]">
+                SESSION ACTIVE
+              </span>
             </div>
-            <div>
-              <p className="text-sm font-medium text-text-primary">The Historical Archive</p>
-              <p className="text-xs text-text-muted">AI Historian — Online</p>
-            </div>
-            <div className="ml-auto flex items-center gap-1.5">
-              <span className="w-2 h-2 rounded-full bg-accent-green animate-breathe" />
-              <span className="text-[10px] text-text-muted uppercase tracking-wider">Expert Mode</span>
-            </div>
+            <span className="font-mono text-[9px] text-text-muted/20 uppercase tracking-[0.25em]">
+              HISTORICA ARCHIVUM
+            </span>
+            <span className="font-mono text-[9px] text-text-muted/20 uppercase tracking-[0.2em]">
+              {messages.length} {messages.length === 1 ? 'ENTRY' : 'ENTRIES'}
+            </span>
           </div>
 
-          <div className="h-[400px] overflow-y-auto p-4 md:p-6 space-y-4 bg-bg-deepest/20">
-            {messages.map((msg, i) => (
-              <motion.div
-                key={i}
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: 0.05 }}
-                className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}
-              >
-                <div
-                  className={`max-w-[85%] md:max-w-[75%] p-4 rounded-2xl ${
-                    msg.role === 'user'
-                      ? 'gold-gradient-bg text-bg-deepest rounded-br-md'
-                      : 'bg-bg-hover/60 backdrop-blur-sm border border-border/50 text-text-secondary rounded-bl-md'
-                  }`}
+          {/* Transcript scroll */}
+          <div className="border border-accent-gold/12 border-t border-b-0 bg-bg-deepest/50 backdrop-blur-sm h-[460px] overflow-y-auto">
+            <AnimatePresence initial={false}>
+              {messages.map((msg, i) => (
+                <motion.div
+                  key={i}
+                  initial={{ opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.35 }}
                 >
-                  {msg.role === 'assistant' ? (
-                    <div className="prose prose-sm prose-invert max-w-none">
-                      {msg.content.split('\n').map((line, li) => {
-                        if (line.startsWith('## ')) {
-                          return <h3 key={li} className="font-serif text-text-primary font-semibold text-base mt-2 mb-1">{line.replace('## ', '')}</h3>;
-                        }
-                        if (line.startsWith('| ')) {
-                          return <p key={li} className="text-xs font-mono text-text-muted mb-0.5 leading-relaxed">{line}</p>;
-                        }
-                        if (line.startsWith('- **')) {
-                          return <p key={li} className="text-sm ml-2 mb-1">{line}</p>;
-                        }
-                        if (line.startsWith('**')) {
-                          return <p key={li} className="text-sm font-semibold text-text-primary mt-1 mb-0.5">{line.replace(/\*\*/g, '')}</p>;
-                        }
-                        if (/^[1-4]\./.test(line)) {
-                          return <p key={li} className="text-sm ml-2 mb-1">{line}</p>;
-                        }
-                        if (line.trim() === '') return <br key={li} />;
-                        return <p key={li} className="text-sm leading-relaxed">{line}</p>;
-                      })}
+                  {/* Entry */}
+                  <div className={`px-6 md:px-9 py-5 ${msg.role === 'user' ? 'bg-accent-gold/[0.025]' : ''}`}>
+                    {/* Entry meta row */}
+                    <div className="flex items-center gap-3 mb-3.5">
+                      <span className="font-mono text-[9px] text-accent-gold/30 tracking-[0.1em] shrink-0 w-7 text-right">
+                        {toRoman(i + 1)}
+                      </span>
+                      <div className="h-px flex-1 bg-gradient-to-r from-accent-gold/15 to-transparent" />
+                      <span className={`font-mono text-[8px] uppercase tracking-[0.3em] shrink-0 ${
+                        msg.role === 'assistant' ? 'text-accent-gold/45' : 'text-text-muted/30'
+                      }`}>
+                        {msg.role === 'assistant' ? 'The Archivist' : 'Inquiry'}
+                      </span>
                     </div>
-                  ) : (
-                    <p className="text-sm font-medium">{msg.content}</p>
-                  )}
-                </div>
-              </motion.div>
-            ))}
 
-            {isTyping && (
-              <motion.div
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                className="flex justify-start"
-              >
-                <div className="bg-bg-hover/60 backdrop-blur-sm border border-border/50 rounded-2xl rounded-bl-md p-4">
-                  <div className="flex gap-1.5">
-                    {[0, 0.15, 0.3].map((d, i) => (
-                      <span
-                        key={i}
-                        className="w-2 h-2 rounded-full bg-accent-gold/60 animate-bounce"
-                        style={{ animationDelay: `${d}s` }}
-                      />
-                    ))}
+                    {/* Content */}
+                    {msg.role === 'assistant' ? (
+                      <div className="pl-10 border-l border-accent-gold/12">
+                        {renderContent(msg.content)}
+                      </div>
+                    ) : (
+                      <div className="pl-10">
+                        <p className="font-serif text-text-primary text-base italic leading-relaxed">
+                          &ldquo;{msg.content}&rdquo;
+                        </p>
+                      </div>
+                    )}
                   </div>
-                </div>
-              </motion.div>
-            )}
+
+                  {/* Separator */}
+                  {i < messages.length - 1 && (
+                    <div className="px-6 md:px-9">
+                      <div className="h-px bg-gradient-to-r from-transparent via-accent-gold/8 to-transparent" />
+                    </div>
+                  )}
+                </motion.div>
+              ))}
+            </AnimatePresence>
+
+            {/* Typing indicator */}
+            <AnimatePresence>
+              {isTyping && (
+                <motion.div
+                  initial={{ opacity: 0, y: 6 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0 }}
+                  className="px-6 md:px-9 py-5"
+                >
+                  <div className="flex items-center gap-3 mb-3.5">
+                    <span className="font-mono text-[9px] text-accent-gold/30 tracking-[0.1em] shrink-0 w-7 text-right">
+                      {toRoman(messages.length + 1)}
+                    </span>
+                    <div className="h-px flex-1 bg-gradient-to-r from-accent-gold/15 to-transparent" />
+                    <span className="font-mono text-[8px] uppercase tracking-[0.3em] text-accent-gold/45 shrink-0">
+                      The Archivist
+                    </span>
+                  </div>
+                  <div className="pl-10 border-l border-accent-gold/12">
+                    <div className="flex items-center gap-2.5">
+                      <span className="font-mono text-[11px] italic text-accent-gold/30 tracking-wide">
+                        Consulting the archives
+                      </span>
+                      <span className="flex gap-1">
+                        {[0, 0.18, 0.36].map((d, idx) => (
+                          <span
+                            key={idx}
+                            className="inline-block w-1 h-1 rounded-full bg-accent-gold/35 animate-bounce"
+                            style={{ animationDelay: `${d}s` }}
+                          />
+                        ))}
+                      </span>
+                    </div>
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
+
             <div ref={endRef} />
           </div>
 
-          <div className="p-4 border-t border-border/50">
-            <div className="flex flex-wrap gap-2 mb-3">
+          {/* ── Input panel ── */}
+          <div className="border border-accent-gold/12 border-t-0 bg-bg-deepest/70 backdrop-blur-sm px-6 md:px-9 pt-4 pb-5">
+
+            {/* Suggestions */}
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2 mb-4">
+              <span className="font-mono text-[8px] text-accent-gold/25 uppercase tracking-[0.25em] shrink-0">
+                Common ·
+              </span>
               {suggestions.map((s) => (
                 <button
                   key={s}
                   onClick={() => handleSend(s)}
                   disabled={isTyping}
-                  className="px-3 py-1 rounded-full text-xs text-text-muted border border-border/50 hover:border-accent-gold/30 hover:text-accent-gold transition-all disabled:opacity-30"
+                  className="font-mono text-[10px] text-text-muted/40 border border-accent-gold/10 px-2.5 py-1 hover:border-accent-gold/30 hover:text-accent-gold/60 transition-all duration-200 disabled:opacity-20 tracking-wide"
                 >
                   {s}
                 </button>
               ))}
             </div>
+
+            {/* Input row */}
             <form
               onSubmit={(e) => { e.preventDefault(); handleSend(input); }}
-              className="flex gap-2"
+              className="flex items-center gap-4"
             >
+              <span className="text-accent-gold/25 font-mono text-lg shrink-0 select-none leading-none">›</span>
               <input
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
-                placeholder="Ask a historical question..."
+                placeholder="Inscribe your inquiry…"
                 disabled={isTyping}
-                className="flex-1 px-4 py-3 bg-bg-deepest/50 border border-border/50 rounded-xl text-sm text-text-primary placeholder:text-text-muted/50 focus:outline-none focus:border-accent-gold/50 transition-colors disabled:opacity-50"
+                className="flex-1 bg-transparent font-serif italic text-sm text-text-primary placeholder:text-text-muted/25 focus:outline-none disabled:opacity-30 border-b border-accent-gold/12 focus:border-accent-gold/35 pb-1 transition-colors duration-200"
               />
-              <button
+              <motion.button
                 type="submit"
                 disabled={isTyping || !input.trim()}
-                className="px-5 py-3 gold-gradient-bg rounded-xl text-bg-deepest font-semibold hover:opacity-90 transition-all disabled:opacity-30 disabled:cursor-not-allowed"
+                whileHover={{ scale: 1.02 }}
+                whileTap={{ scale: 0.97 }}
+                className="shrink-0 px-5 py-2 font-mono text-[10px] uppercase tracking-[0.25em] text-accent-gold/70 border border-accent-gold/25 hover:bg-accent-gold/8 hover:text-accent-gold hover:border-accent-gold/40 disabled:opacity-20 disabled:cursor-not-allowed transition-all duration-200"
               >
-                Send
-              </button>
+                Consult →
+              </motion.button>
             </form>
           </div>
         </motion.div>
